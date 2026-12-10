@@ -1,46 +1,50 @@
-const toggle = document.querySelector('#design-toggle');
+const designToggle = document.querySelector('#design-toggle');
+const menuToggles = Array.from(document.querySelectorAll('section input'));
 const status = document.querySelector('#status');
 
-function showState(enabled) {
-    toggle.checked = enabled;
-    status.textContent = '';
+async function updateDesign(message) {
+    const response = await chrome.runtime.sendMessage(message);
+    if (typeof response?.enabled !== 'boolean') {
+        throw new Error(response?.error ?? 'Нет ответа от расширения');
+    }
+    return response.enabled;
+}
+
+function bindToggle(input, initialValue, save) {
+    input.checked = initialValue;
+    input.disabled = false;
+    input.addEventListener('change', async () => {
+        const checked = input.checked;
+        input.disabled = true;
+        status.textContent = '';
+        try {
+            await save(checked);
+        } catch (error) {
+            input.checked = !checked;
+            status.textContent = 'Не удалось сохранить настройку';
+            console.error(error);
+        } finally {
+            input.disabled = false;
+        }
+    });
 }
 
 async function initialize() {
-    const response = await chrome.runtime.sendMessage({
-        type: 'get-design-enabled',
-    });
-
-    if (response?.error) {
-        throw new Error(response.error);
+    const [enabled, stored] = await Promise.all([
+        updateDesign({ type: 'get-design-enabled' }),
+        chrome.storage.local.get(menuToggles.map(input => input.id)),
+    ]);
+    bindToggle(designToggle, enabled, checked => updateDesign({
+        type: 'set-design-enabled', enabled: checked,
+    }));
+    for (const input of menuToggles) {
+        bindToggle(input, stored[input.id] !== false, checked =>
+            chrome.storage.local.set({ [input.id]: checked }));
     }
-
-    showState(response?.enabled !== false);
+    status.textContent = '';
 }
 
-toggle.addEventListener('change', async () => {
-    const previousValue = !toggle.checked;
-    status.textContent = '';
-
-    try {
-        const response = await chrome.runtime.sendMessage({
-            type: 'set-design-enabled',
-            enabled: toggle.checked,
-        });
-
-        if (response?.error) {
-            throw new Error(response.error);
-        }
-
-        showState(response.enabled);
-    } catch (error) {
-        showState(previousValue);
-        status.textContent = 'Не удалось изменить настройку';
-        console.error(error);
-    }
-});
-
-initialize().catch((error) => {
-    status.textContent = 'Не удалось загрузить настройку';
+initialize().catch(error => {
+    status.textContent = 'Не удалось загрузить настройки';
     console.error(error);
 });

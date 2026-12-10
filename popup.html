@@ -37,13 +37,22 @@
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            margin-top: 18px;
+            min-height: 34px;
         }
 
         .setting label {
             font-size: 14px;
-            font-weight: 600;
             cursor: pointer;
+        }
+
+        h2 {
+            margin: 16px 0 4px;
+            font-size: 14px;
+        }
+
+        #reload-note {
+            margin-top: 2px;
+            font-size: 12px;
         }
 
         input {
@@ -100,10 +109,6 @@
             border-top: 1px solid color-mix(in srgb, CanvasText 16%, transparent);
         }
 
-        .donation p {
-            margin-bottom: 10px;
-        }
-
         .disclaimer {
             margin-top: 14px;
             font-size: 11px;
@@ -138,14 +143,32 @@
 </head>
 <body>
     <h1>Старый дизайн</h1>
-    <p>Управляет классическим отображением «Моей Волны». Открытые вкладки Музыки перезагрузятся.</p>
     <div class="setting">
-        <label for="design-toggle">Изменения дизайна</label>
-        <input id="design-toggle" type="checkbox" role="switch">
+        <label for="design-toggle">Классическая «Моя волна»</label>
+        <input id="design-toggle" type="checkbox" role="switch" aria-describedby="reload-note" disabled>
     </div>
+    <p id="reload-note">Смена дизайна волны перезагрузит вкладки Музыки.</p>
+    <section aria-labelledby="menu-heading">
+        <h2 id="menu-heading">Показывать в Музыке</h2>
+        <div class="setting">
+            <label for="showConcerts">Концерты</label>
+            <input id="showConcerts" type="checkbox" role="switch" disabled>
+        </div>
+        <div class="setting">
+            <label for="showNonMusic">Книги и подкасты</label>
+            <input id="showNonMusic" type="checkbox" role="switch" disabled>
+        </div>
+        <div class="setting">
+            <label for="showPlus">Ваш Плюс</label>
+            <input id="showPlus" type="checkbox" role="switch" disabled>
+        </div>
+        <div class="setting">
+            <label for="showDesktopApp">Предложение скачать приложение</label>
+            <input id="showDesktopApp" type="checkbox" role="switch" disabled>
+        </div>
+    </section>
     <p id="status" role="status" aria-live="polite">Загрузка…</p>
     <div class="donation">
-        <p>Нравится расширение?</p>
         <a class="donation-link" href="https://pay.cloudtips.ru/p/8f144f28" target="_blank" rel="noopener noreferrer">
             Поддержать разработчика
         </a>

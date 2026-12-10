@@ -17,7 +17,7 @@ function queueStateOperation(operation) {
 
 async function updateActionTitle(enabled) {
     await chrome.action.setTitle({
-        title: enabled ? 'Старый дизайн включён' : 'Старый дизайн выключен',
+        title: enabled ? 'Классическая «Моя волна» включена' : 'Классическая «Моя волна» выключена',
     });
 }
 

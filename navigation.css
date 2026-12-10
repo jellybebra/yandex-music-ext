@@ -1,0 +1,52 @@
+/* Active and disabled links can lose their href. The icon survives locale and layout changes. */
+:is(nav[class*="NavbarDesktop_navigation__"], [class*="NavbarMobile_root__"] nav, nav[aria-label="Главное меню"]) {
+    :root[data-ym-classic-hide-concerts] & li:has(
+        > a[href="/concerts"],
+        > a use:is([*|href*="#ticket_"], [*|href*="#navigationConcerts_"]),
+        > a :is([title="Концерты"], [title="Concerts"])
+    ),
+    :root[data-ym-classic-hide-non-music] & li:has(
+        > a[href="/non-music"],
+        > a use:is([*|href*="#non_music_"], [*|href*="#navigationNonMusic_"])
+    ),
+    :root[data-ym-classic-hide-plus] & li:has(
+        > a[href="/plus"],
+        > a use:is([*|href*="#plusOutlined_"], [*|href*="#navigationPlus_"])
+    ) {
+        display: none !important;
+    }
+}
+
+:root[data-ym-classic-hide-concerts] :is([class*="MainPage_root__"], [class*="MainPage_landing__"])
+    section:is([class*="Concerts_root__"], [data-test-id="CONCERTS_PERSONAL"]) {
+    display: none !important;
+}
+
+/* Keep one measurable pixel for the virtualizer. It inserts a gap on each
+   side, so deduct that pixel and one gap from the adjacent measured row. */
+:root[data-ym-classic-hide-concerts] [class*="MainPage_landing__"] {
+    --ym-concert-row-adjustment: -25px;
+
+    :root:has([class*="NavbarMobile_root__"]) & {
+        --ym-concert-row-adjustment: -17px;
+    }
+
+    [class*="VirtualizedSkeletonBlock_root__"]:has(> section:is([class*="Concerts_root__"], [data-test-id="CONCERTS_PERSONAL"])) {
+        min-height: 1px;
+
+        &[data-index="0"] + [class*="VirtualizedSkeletonBlock_root__"] > :only-child {
+            margin-block-start: var(--ym-concert-row-adjustment);
+        }
+    }
+
+    [class*="VirtualizedSkeletonBlock_root__"]:has(+ [data-index] > section:is([class*="Concerts_root__"], [data-test-id="CONCERTS_PERSONAL"])) > :only-child {
+        margin-block-end: var(--ym-concert-row-adjustment);
+    }
+}
+
+:root[data-ym-classic-hide-desktop-app] [class*="NavbarDesktopAnimatedBar_root__"]:has(
+    [class*="NavbarDesktopAnimatedDownloadBarEnlarged_root__"],
+    [class*="NavbarDesktopAnimatedDownloadBarMinimized_root__"]
+) {
+    display: none !important;
+}

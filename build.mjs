@@ -10,7 +10,8 @@ const source = JSON.parse(await readFile(new URL('manifest.json', root), 'utf8')
 const firefoxSettings = JSON.parse(await readFile(new URL('firefox-settings.json', root), 'utf8'));
 await mkdir(output, { recursive: true });
 const files = [
-    'background.js', 'inject.js', 'popup.html', 'popup.js', 'donation.js', 'PRIVACY.md',
+    'background.js', 'inject.js', 'popup.html', 'popup.js', 'PRIVACY.md',
+    ...source.content_scripts.flatMap(script => [...script.js, ...script.css]),
     ...Object.values(source.icons),
 ];
 for (const browser of ['chrome', 'firefox']) {
@@ -27,7 +28,12 @@ for (const browser of ['chrome', 'firefox']) {
         await writeFile(join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
         const zip = fileURLToPath(new URL(`yandex-music-classic-${browser}-${source.version}.zip`, output));
         await rm(zip, { force: true });
-        execFileSync('zip', ['-q', '-X', zip, 'manifest.json', ...new Set(files)], { cwd: staging });
+        const entries = ['manifest.json', ...new Set(files)];
+        if (process.platform === 'win32') {
+            execFileSync('tar.exe', ['-a', '-cf', zip, ...entries], { cwd: staging });
+        } else {
+            execFileSync('zip', ['-q', '-X', zip, ...entries], { cwd: staging });
+        }
         console.log(zip);
     } finally {
         await rm(staging, { recursive: true, force: true });

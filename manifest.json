@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Старый дизайн Яндекс Музыки",
-  "version": "1.5",
-  "description": "Возвращает классическое отображение Моей Волны. Неофициальное расширение, не связано с Яндексом.",
+  "version": "1.6",
+  "description": "Классическая «Моя волна», настройка меню и видимости концертов на главной Яндекс Музыки. Неофициальное расширение.",
   "permissions": [
     "scripting",
     "storage"
@@ -41,9 +41,13 @@
         "*://music.yandex.com/*"
       ],
       "js": [
+        "navigation.js",
         "donation.js"
       ],
-      "run_at": "document_idle"
+      "css": [
+        "navigation.css"
+      ],
+      "run_at": "document_end"
     }
   ]
 }
