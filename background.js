@@ -1,5 +1,3 @@
-const SCRIPT_ID = 'classic-yandex-music-design';
-const STORAGE_KEY = 'designEnabled';
 const MATCHES = [
     '*://music.yandex.ru/*',
     '*://music.yandex.by/*',
@@ -7,6 +5,10 @@ const MATCHES = [
     '*://music.yandex.uz/*',
     '*://music.yandex.com/*',
 ];
+const SCRIPTS = {
+    designEnabled: { id: 'classic-yandex-music-design', js: ['inject.js'] },
+    quietEnabled: { id: 'quiet-audio', js: ['audio-engine.js'], matchOriginAsFallback: true },
+};
 let stateOperation = Promise.resolve();
 
 function queueStateOperation(operation) {
@@ -21,62 +23,82 @@ async function updateActionTitle(enabled) {
     });
 }
 
-async function applyState(enabled) {
-    const registered = await chrome.scripting.getRegisteredContentScripts({
-        ids: [SCRIPT_ID],
-    });
-
-    if (enabled && registered.length === 0) {
+async function applyScript(script, enabled) {
+    const ids = [script.id];
+    const registered = await chrome.scripting.getRegisteredContentScripts({ ids });
+    if (enabled && !registered.length) {
         await chrome.scripting.registerContentScripts([{
-            id: SCRIPT_ID,
+            ...script,
             matches: MATCHES,
-            js: ['inject.js'],
             runAt: 'document_start',
             world: 'MAIN',
             allFrames: true,
             persistAcrossSessions: true,
         }]);
-    } else if (!enabled && registered.length > 0) {
-        await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });
+    } else if (!enabled && registered.length) {
+        await chrome.scripting.unregisterContentScripts({ ids });
     }
-
-    await updateActionTitle(enabled);
 }
 
 async function initialize() {
-    const stored = await chrome.storage.local.get(STORAGE_KEY);
-    const enabled = stored[STORAGE_KEY] !== false;
+    const stored = await chrome.storage.local.get(['designEnabled', 'quietEnabled']);
+    const designEnabled = stored.designEnabled !== false;
+    const quietEnabled = stored.quietEnabled === true;
 
-    if (typeof stored[STORAGE_KEY] !== 'boolean') {
-        await chrome.storage.local.set({ [STORAGE_KEY]: true });
+    if (typeof stored.designEnabled !== 'boolean') {
+        await chrome.storage.local.set({ designEnabled: true });
     }
 
-    await applyState(enabled);
-    return enabled;
+    await applyScript(SCRIPTS.designEnabled, designEnabled);
+    await applyScript(SCRIPTS.quietEnabled, quietEnabled);
+    await updateActionTitle(designEnabled);
+    return { designEnabled, quietEnabled };
 }
 
-async function reloadYandexMusicTabs() {
+async function updateYandexMusicTabs(key, enabled) {
     const tabs = await chrome.tabs.query({ url: MATCHES });
     await Promise.all(tabs.map(async (tab) => {
-        if (typeof tab.id !== 'number') return;
+        if (typeof tab.id !== 'number' || tab.discarded) return;
 
         try {
-            await chrome.tabs.reload(tab.id);
+            if (key === 'designEnabled') {
+                await chrome.tabs.reload(tab.id);
+                return;
+            }
+            // Registration covers future loads. Apply the same change to
+            // existing players without interrupting playback.
+            await chrome.scripting.executeScript({
+                target: { tabId: tab.id, allFrames: true },
+                world: 'MAIN',
+                ...(enabled
+                    ? { files: SCRIPTS.quietEnabled.js }
+                    : { func: () => { window[Symbol.for('ym-classic.volume')]?.(); } }),
+            });
         } catch (error) {
             console.error(error);
         }
     }));
 }
 
-async function setEnabled(enabled) {
-    await chrome.storage.local.set({ [STORAGE_KEY]: enabled });
-    await applyState(enabled);
-    await reloadYandexMusicTabs().catch(console.error);
-    return enabled;
+async function setEnabled(key, enabled) {
+    await applyScript(SCRIPTS[key], enabled);
+    try {
+        await chrome.storage.local.set({ [key]: enabled });
+    } catch (error) {
+        await initialize();
+        throw error;
+    }
+    if (key === 'designEnabled') await updateActionTitle(enabled);
+    await updateYandexMusicTabs(key, enabled).catch(console.error);
+    return { enabled };
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-    queueStateOperation(initialize).catch(console.error);
+    queueStateOperation(async () => {
+        // Earlier test builds registered the slider separately.
+        await applyScript({ id: 'quiet-slider' }, false);
+        await initialize();
+    }).catch(console.error);
 });
 
 chrome.runtime.onStartup.addListener(() => {
@@ -84,19 +106,19 @@ chrome.runtime.onStartup.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (message?.type === 'get-design-enabled') {
-        queueStateOperation(initialize)
-            .then((enabled) => sendResponse({ enabled }))
-            .catch((error) => sendResponse({ error: error.message }));
-        return true;
+    let operation;
+    if (message?.type === 'get-settings') {
+        operation = initialize;
+    } else if (message?.type === 'set-design-enabled') {
+        operation = () => setEnabled('designEnabled', message.enabled === true);
+    } else if (message?.type === 'set-quiet-enabled') {
+        operation = () => setEnabled('quietEnabled', message.enabled === true);
+    } else {
+        return false;
     }
 
-    if (message?.type === 'set-design-enabled') {
-        queueStateOperation(() => setEnabled(message.enabled === true))
-            .then((enabled) => sendResponse({ enabled }))
-            .catch((error) => sendResponse({ error: error.message }));
-        return true;
-    }
-
-    return false;
+    queueStateOperation(operation)
+        .then(sendResponse)
+        .catch((error) => sendResponse({ error: error.message }));
+    return true;
 });

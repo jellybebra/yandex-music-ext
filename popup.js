@@ -1,13 +1,14 @@
 const designToggle = document.querySelector('#design-toggle');
+const quietToggle = document.querySelector('#quiet-toggle');
 const menuToggles = Array.from(document.querySelectorAll('section input'));
 const status = document.querySelector('#status');
 
-async function updateDesign(message) {
+async function sendMessage(message) {
     const response = await chrome.runtime.sendMessage(message);
-    if (typeof response?.enabled !== 'boolean') {
+    if (!response || response.error) {
         throw new Error(response?.error ?? 'Нет ответа от расширения');
     }
-    return response.enabled;
+    return response;
 }
 
 function bindToggle(input, initialValue, save) {
@@ -30,12 +31,15 @@ function bindToggle(input, initialValue, save) {
 }
 
 async function initialize() {
-    const [enabled, stored] = await Promise.all([
-        updateDesign({ type: 'get-design-enabled' }),
+    const [settings, stored] = await Promise.all([
+        sendMessage({ type: 'get-settings' }),
         chrome.storage.local.get(menuToggles.map(input => input.id)),
     ]);
-    bindToggle(designToggle, enabled, checked => updateDesign({
+    bindToggle(designToggle, settings.designEnabled, checked => sendMessage({
         type: 'set-design-enabled', enabled: checked,
+    }));
+    bindToggle(quietToggle, settings.quietEnabled, checked => sendMessage({
+        type: 'set-quiet-enabled', enabled: checked,
     }));
     for (const input of menuToggles) {
         bindToggle(input, stored[input.id] !== false, checked =>

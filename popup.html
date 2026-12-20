@@ -8,11 +8,12 @@
         :root {
             color-scheme: light dark;
             font-family: Arial, sans-serif;
+            width: 300px;
+            max-width: 100%;
         }
 
         body {
             box-sizing: border-box;
-            width: 300px;
             margin: 0;
             padding: 18px;
             background: Canvas;
@@ -50,8 +51,8 @@
             font-size: 14px;
         }
 
-        #reload-note {
-            margin-top: 2px;
+        .note {
+            margin-top: 4px;
             font-size: 12px;
         }
 
@@ -145,9 +146,13 @@
     <h1>Старый дизайн</h1>
     <div class="setting">
         <label for="design-toggle">Классическая «Моя волна»</label>
-        <input id="design-toggle" type="checkbox" role="switch" aria-describedby="reload-note" disabled>
+        <input id="design-toggle" type="checkbox" role="switch" disabled>
     </div>
-    <p id="reload-note">Смена дизайна волны перезагрузит вкладки Музыки.</p>
+    <div class="setting">
+        <label for="quiet-toggle">Улучшенный ползунок громкости</label>
+        <input id="quiet-toggle" type="checkbox" role="switch" aria-describedby="quiet-note" disabled>
+    </div>
+    <p class="note" id="quiet-note">Можно сделать звук тише обычного.</p>
     <section aria-labelledby="menu-heading">
         <h2 id="menu-heading">Показывать в Музыке</h2>
         <div class="setting">
